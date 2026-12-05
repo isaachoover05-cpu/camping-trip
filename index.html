@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camping Trip List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly, outdoorsy, practical — a list friends actually use, and a fair bill at the end.
+   IDEA: a trailhead sign board — routed lettering on a pine-green board, items pinned below.
+   PICTURE: the list itself, under a band with a ridge-line, pines and a glowing campfire.
+   COLOUR and TYPE: pine green board, white paper, campfire orange accent; Archivo 800 + Inter.
+   LAYOUT: band with title, card overlapping it, bill strip, people, then categories stacked. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f5f7f3,#0d1611);--card:light-dark(#ffffff,#15231b);--ink:light-dark(#14231a,#e8efe9);
+--mute:light-dark(#5b6b60,#9db0a3);--line:light-dark(#dfe6df,#26392d);--pine:#1c3a29;--pine2:#2a5139;
+--fire:#ff7a1a;--fire2:light-dark(#c4520a,#ff9a4d);--field:light-dark(#f2f5f1,#0f1b14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;text-wrap:balance}
+[hidden]{display:none!important}
+.top{background:var(--pine);color:#f2f6ef;position:relative;padding:clamp(28px,4vw,52px) max(5vw,16px) 120px;overflow:hidden}
+.top h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;letter-spacing:-.01em;max-width:14ch}
+.top p{margin:10px 0 0;color:#c8d8cc;max-width:48ch}
+.scene{position:absolute;inset:auto 0 0 0;width:100%;height:150px;pointer-events:none}
+.wrap{max-width:980px;margin:0 auto;padding:0 max(4vw,14px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.lift{margin-top:-84px;position:relative;box-shadow:0 12px 30px rgba(10,30,20,.18)}
+.card h2{font-size:20px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.7fr) minmax(0,.8fr) minmax(0,1.1fr);gap:10px}
+.grid .wide{grid-column:1/-1}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px;font-weight:500}
+input,select,textarea{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-height:44px}
+textarea{min-height:80px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+button{font:600 15px Inter,sans-serif;min-height:44px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button.go{background:var(--fire);border-color:var(--fire);color:#1b0d00}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.hint b{color:var(--fire2)}
+.bill{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.stat{background:var(--pine);color:#eef5ef;border-radius:12px;padding:14px 16px}
+.stat.me{background:var(--fire);color:#1b0d00}
+.stat small{display:block;font-size:13px;opacity:.85}
+.stat b{font:800 clamp(26px,4vw,36px)/1.1 Archivo,sans-serif;white-space:nowrap}
+.stat span{display:block;font-size:13px;opacity:.85;margin-top:2px}
+h2.sec{font-size:22px;margin:30px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h2.sec .tools{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;font-family:Inter,sans-serif}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:10px 12px;text-align:left;border-top:1px solid var(--line);font-size:15px;vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600;border-top:0}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+td input[type=checkbox],.ck input{width:22px;height:22px;min-height:0;accent-color:var(--pine2);cursor:pointer}
+.tag{font-size:12px;color:var(--mute)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:26px 0 8px}
+.bar .sum{margin-right:auto;font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button[aria-pressed=true]{background:var(--pine2);color:#fff}
+.note{padding:14px 16px;border-radius:10px;background:var(--card);border:1px dashed var(--line);color:var(--mute);margin-top:18px}
+.cat{margin-top:22px}
+.cat h3{font-size:20px;display:flex;align-items:center;gap:10px}
+.cat h3 .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.cat h3 small{font:500 14px Inter,sans-serif;color:var(--mute);margin-left:auto;white-space:nowrap}
+.meter{height:5px;border-radius:3px;background:var(--line);margin:8px 0 6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--pine2)}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px}
+li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:8px 10px 8px 4px;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li.done .nm{text-decoration:line-through;color:var(--mute)}
+.ck{width:44px;height:44px;display:grid;place-items:center;cursor:pointer;margin:0}
+.nm{font-weight:600;overflow-wrap:anywhere}
+.nm a,.meta a{color:inherit;text-decoration-color:var(--fire);text-underline-offset:3px}
+.qty{display:inline-block;font:600 13px Inter;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:1px 7px;margin-left:6px;white-space:nowrap}
+.cost{font-weight:600;color:var(--ink);white-space:nowrap}
+.est{color:var(--fire2);font-weight:600}
+.meta{font-size:13px;color:var(--mute);margin-top:2px}
+.meta .find{color:var(--fire2);font-weight:600}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.acts button{min-height:36px;font-size:13px;padding:0 10px}
+.acts button.mine{background:var(--pine2);color:#fff;border-color:var(--pine2)}
+.acts select{min-height:36px;font-size:13px;padding:4px 8px;width:auto}
+.mybuy{display:inline-flex;align-items:center;gap:6px;margin:0;min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:9px;font:600 13px Inter,sans-serif;color:var(--ink);cursor:pointer;white-space:nowrap}
+.mybuy input{width:18px;height:18px;min-height:0;accent-color:var(--fire);margin:0}
+.mybuy:has(input:checked){border-color:var(--fire);background:color-mix(in srgb,var(--fire) 14%,transparent)}
+.chip{display:inline-block;font:600 12px Inter,sans-serif;border-radius:999px;padding:1px 8px;margin-left:4px;white-space:nowrap}
+.chip.fund{background:color-mix(in srgb,var(--pine2) 16%,transparent);color:var(--ink)}
+.chip.own{background:color-mix(in srgb,var(--fire) 20%,transparent);color:var(--ink)}
+.inl{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;color:var(--ink)}.inl input{width:20px;height:20px;min-height:0;accent-color:var(--fire)}
+.foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:40px;padding-top:16px;border-top:1px solid var(--line)}
+.foot input{width:200px}
+button.link{background:none;border:0;padding:0 4px;color:var(--mute);text-decoration:underline;font-weight:500}
+#signOut{margin-left:auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.modal{position:fixed;inset:0;background:rgba(5,15,10,.55);display:grid;place-items:center;padding:16px;z-index:9}
+.modal .card{width:min(640px,100%);max-height:90vh;overflow:auto}
+.mail{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
+.mail pre{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;margin:6px 0 0;color:var(--mute)}
+.mail .st{float:right;font-size:13px;font-weight:600}
+.ok{color:#2f8a4f}.bad{color:#c0392b}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--pine);color:#fff;border-radius:10px;padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);z-index:10;max-width:92vw}
+.toast.on{display:flex}.toast button{background:transparent;color:#ffd0a8;border-color:#ffffff40}
+.flame{transform-origin:50% 100%;animation:fl 1.6s ease-in-out infinite alternate}
+@keyframes fl{to{transform:scaleY(1.12) scaleX(.94)}}
+@media(prefers-reduced-motion:reduce){.flame{animation:none}}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid .nmf{grid-column:1/-1}.g2{grid-template-columns:minmax(0,1fr)}
+.bill{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bill .me{grid-column:1/-1}
+li{grid-template-columns:44px minmax(0,1fr)}.acts{grid-column:2;justify-content:flex-start}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(8em + 12px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:500}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+<h1>Camping trip packing list</h1>
+<p>Everyone adds what we need. Items sort into food &amp; drink, alcohol and cigars. Anything in the common fund gets bought for the group and split evenly.</p>
+<svg class="scene" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs><radialGradient id="glow" cx="50%" cy="80%" r="50%"><stop offset="0" stop-color="#ff9a3c" stop-opacity=".55"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient>
+<g id="pine"><path d="M0 0 L-16 30 H-7 L-22 58 H-9 L-28 92 H28 L9 58 H22 L7 30 H16 Z"/><rect x="-3" y="92" width="6" height="10"/></g></defs>
+<path d="M0 90 L140 30 L230 70 L360 10 L480 75 L600 35 L720 80 L860 20 L980 70 L1080 40 L1200 80 V150 H0Z" fill="#2a5139" opacity=".55"/>
+<g fill="#13291c"><use href="#pine" x="70" y="50"/><use href="#pine" x="120" y="66"/><use href="#pine" x="1040" y="46"/><use href="#pine" x="1100" y="62"/><use href="#pine" x="1150" y="52"/><use href="#pine" x="300" y="70"/><use href="#pine" x="880" y="64"/></g>
+<path d="M0 132 Q300 112 600 124 T1200 120 V150 H0Z" fill="#0f2117"/>
+<ellipse cx="760" cy="124" rx="120" ry="60" fill="url(#glow)"/>
+<path d="M620 128 L668 74 L716 128Z" fill="#e9dfc8"/><path d="M668 74 L716 128 H686Z" fill="#c9bb9c"/><path d="M660 128 L668 104 L676 128Z" fill="#1c3a29"/>
+<g transform="translate(760 128)"><path d="M-22 0 L18 -8 M-18 -8 L22 0" stroke="#5a3a22" stroke-width="6" stroke-linecap="round"/>
+<path class="flame" d="M0 -6 C-14 -16 -8 -30 0 -46 C6 -34 16 -22 0 -6Z" fill="#ff7a1a"/><path class="flame" d="M0 -6 C-6 -12 -4 -20 0 -28 C4 -20 7 -13 0 -6Z" fill="#ffd166"/></g>
+</svg>
+</header>
+
+<main class="wrap">
+<div class="card lift" id="loading"><h2>Opening the list…</h2><p class="hint" id="loadmsg">Connecting to the shared list.</p></div>
+
+<form class="card lift" id="join" hidden autocomplete="on">
+<h2 id="jtitle">Join the trip</h2>
+<p class="hint" style="margin:-4px 0 12px">Add your name and email so the group knows who's in. When the bill is ready, the organiser emails you your share. Only the organiser can see email addresses. Joined already on another device? Use the same email.</p>
+<div class="g2">
+<div><label for="jn">Your name</label><input id="jn" name="name" autocomplete="name" required></div>
+<div><label for="je">Email</label><input id="je" name="email" type="email" autocomplete="email" required></div>
+</div>
+<div class="row"><button class="go" type="submit" id="jgo">Join the list</button><button type="button" id="jcx" hidden>Cancel</button><span class="hint" id="jerr" style="margin:0"></span></div>
+</form>
+
+<div id="app" hidden>
+<form class="card lift" id="f" autocomplete="off">
+<h2 id="ftitle">Add an item</h2>
+<div class="grid">
+<div class="nmf"><label for="nm">Item name</label><input id="nm" placeholder="e.g. Hot dog buns"></div>
+<div><label for="qt">Quantity</label><input id="qt" placeholder="1" value="1"></div>
+<div><label for="pr">Price each ($)</label><input id="pr" inputmode="decimal" placeholder="optional"></div>
+<div><label for="ct">Category</label><select id="ct"></select></div>
+<div class="wide"><label for="ur">Link (optional)</label><input id="ur" type="url" inputmode="url" placeholder="Paste a product link. No link? We'll point to it on H-E-B."></div>
+</div>
+<div class="row"><button class="go" id="sv" type="submit">Add to list</button><button type="button" id="cx" hidden>Cancel edit</button><label class="inl"><input type="checkbox" id="mine"> I'm buying this myself (keep it out of the common fund)</label></div>
+<p class="hint" id="hint">Goes in: <b id="guess">—</b> (picked from the name or link; you can change it)</p>
+</form>
+
+<div class="bill" aria-live="polite">
+<div class="stat"><small>Common fund total</small><b id="tTotal">$0.00</b><span id="tPriced"></span></div>
+<div class="stat"><small>People in</small><b id="tPeople">0</b><span id="tAvg"></span></div>
+<div class="stat me"><small>Your share</small><b id="tMine">$0.00</b><span id="tMineSub"></span></div>
+</div>
+
+<h2 class="sec">Who's in <span class="tools"><button type="button" id="editMe">Edit my details</button></span></h2>
+<table class="stack" id="ppl"><thead><tr><th>Name</th><th id="emailTh" hidden>Email</th><th>Buying themselves</th><th style="text-align:right">Owes the fund</th><th>Paid</th></tr></thead><tbody></tbody></table>
+<p class="hint">Every item goes in the <b>common fund</b> unless someone ticks "I'm buying it". The organiser buys everything in the fund and its total splits evenly between everyone. Items you buy yourself are on you and aren't split.</p>
+
+<section class="card" id="owner" hidden style="margin-top:22px">
+<h2>Organiser tools</h2>
+<div class="g2">
+<div><label for="payTo">How people should pay you</label><input id="payTo" placeholder="e.g. Venmo @your-handle or Zelle to your phone"></div>
+<div style="display:flex;align-items:end;gap:8px;flex-wrap:wrap"><button type="button" class="go" id="mailBtn">Email everyone their share</button><button type="button" id="orgOut">Organiser sign out</button></div>
+</div>
+<p class="hint" id="ownMsg">Only you see this panel. Nothing is emailed until you press Send in the preview. Emails go out from your Gmail.</p>
+</section>
+
+<div class="bar">
+<span class="sum" id="sum">Loading the list…</span>
+<div class="seg" role="group" aria-label="Show"><button type="button" data-v="all" aria-pressed="true">All</button><button type="button" data-v="need" aria-pressed="false">Still needed</button></div>
+<button type="button" id="cp">Copy list</button>
+</div>
+<div id="list"></div>
+<form class="foot" id="orgF" autocomplete="off"><button type="button" id="orgBtn" class="link">Organiser sign-in</button><span id="orgBox" hidden><label for="orgKey" class="sr">Organiser passcode</label><input id="orgKey" type="password" placeholder="Organiser passcode"><button type="submit">Unlock</button></span><span class="hint" id="orgMsg" style="margin:0"></span>
+<button type="button" id="signOut" class="link">Not you? Sign out</button></form>
+</div>
+</main>
+
+<div class="modal" id="mailDlg" hidden role="dialog" aria-modal="true" aria-labelledby="mailH">
+<div class="card">
+<h2 id="mailH">Email everyone their share</h2>
+<div><label for="mSub">Subject</label><input id="mSub" value="Camping trip: what you owe"></div>
+<div style="margin-top:10px"><label for="mNote">Extra note (optional)</label><textarea id="mNote" placeholder="e.g. Please pay by Friday so I can cover the campsite."></textarea></div>
+<div id="mList"></div>
+<div class="row"><button type="button" class="go" id="mSend">Send</button><button type="button" id="mClose">Close</button><span class="hint" id="mMsg" style="margin:0"></span></div>
+</div>
+</div>
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button type="button" id="undo">Undo</button></div>
+
+<script src="app.js"></script>
+</body>
+</html>
