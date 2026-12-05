@@ -179,6 +179,20 @@ td input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--p
 .person b{display:block;overflow-wrap:anywhere}
 .person .meta{line-height:1.45}
 
+h3.sub{font-size:16px;margin:22px 0 8px;padding-top:18px;border-top:1px solid var(--line)}
+.orgp{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px}
+.orgp li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.orgp li:first-child{border-top:0}
+.orgp .who{flex:1;min-width:140px}
+.orgp .who b{display:block;overflow-wrap:anywhere}
+.orgp .who span{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.orgp .av{width:34px;height:34px;font-size:14px}
+.orgp .ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;font-weight:600}
+.orgp button{min-height:38px;font-size:14px}
+button.danger{color:#c0392b;border-color:color-mix(in srgb,#c0392b 45%,var(--line))}
+button.danger.solid{background:#c0392b;border-color:#c0392b;color:#fff}
+.person .rm{margin-left:auto;min-height:34px;font-size:13px;padding:0 10px;flex:none}
+
 .note{padding:18px;border-radius:12px;background:var(--card);border:1px dashed var(--line);color:var(--mute);text-align:center}
 
 /* footer */
@@ -330,6 +344,9 @@ td input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--p
 <div class="end"><button type="button" class="go" id="mailBtn">Email everyone their share</button><button type="button" id="orgOut">Lock organiser tools</button></div>
 </div>
 <p class="hint" id="ownMsg">Only you see this panel. Nothing is emailed until you press Send in the preview. Emails go out from your Gmail.</p>
+<h3 class="sub">Manage people</h3>
+<ul class="orgp" id="orgPeople"></ul>
+<p class="hint">Removing someone takes them out of the split, and anything they were buying goes back to the common fund. Items they added stay on the list. Anyone with the link can join again.</p>
 </section>
 </section>
 

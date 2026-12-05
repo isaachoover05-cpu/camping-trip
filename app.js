@@ -143,8 +143,34 @@ function renderPeople(){
  $('people').innerHTML=members.length?members.map(m=>{const added=items.filter(i=>i.by===m.id).length;const buying=items.filter(i=>i.bring===m.id).length;const you=m.id===me();
   return `<div class="person${you?' you':''}"><span class="av" style="--c:${avColor(m.id)}" aria-hidden="true">${esc(initial(m.name))}</span><div>
   <b>${esc(m.name||'Someone')}${you?' <span class="tag">(you)</span>':''}</b>
-  <div class="meta">${m.joined?'Joined '+esc(fmtDate(m.joined))+'<br>':''}Added ${added} item${added!==1?'s':''}${buying?` · buying ${buying} themselves`:''}${owner&&emails[m.id]?'<br>'+esc(emails[m.id]):''}</div></div></div>`}).join('')
-  :'<div class="note">Nobody has joined yet.</div>'}
+  <div class="meta">${m.joined?'Joined '+esc(fmtDate(m.joined))+'<br>':''}Added ${added} item${added!==1?'s':''}${buying?` · buying ${buying} themselves`:''}${owner&&emails[m.id]?'<br>'+esc(emails[m.id]):''}</div></div>
+  ${owner&&!you?`<button type="button" class="rm danger" data-rm="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">Remove</button>`:''}</div>`}).join('')
+  :'<div class="note">Nobody has joined yet.</div>';
+ renderOrgPeople()}
+
+/* ---------- organiser: remove people ---------- */
+let rmAsk=null,rmBusy=false;
+function renderOrgPeople(){if(!owner){rmAsk=null;return}
+ if(rmAsk&&!members.some(m=>m.id===rmAsk))rmAsk=null;
+ $('orgPeople').innerHTML=members.length?members.map(m=>{const you=m.id===me();const buying=items.filter(i=>i.bring===m.id).length;
+  const ctl=you?'<span class="tag">You (organiser)</span>':rmAsk===m.id
+   ?`<span class="ask">Remove ${esc(m.name)}?${buying?` ${buying} item${buying>1?'s':''} they're buying will go back to the fund.`:''}<button type="button" class="danger solid" data-rmyes="${esc(m.id)}" ${rmBusy?'disabled':''}>${rmBusy?'Removing…':'Yes, remove'}</button><button type="button" data-rmno ${rmBusy?'disabled':''}>Cancel</button></span>`
+   :`<button type="button" class="danger" data-rm="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">Remove</button>`;
+  return `<li><span class="av" style="--c:${avColor(m.id)}" aria-hidden="true">${esc(initial(m.name))}</span><span class="who"><b>${esc(m.name||'Someone')}</b><span>${esc(emails[m.id]||'No email')}${m.paid?' · paid':''}</span></span>${ctl}</li>`}).join('')
+  :'<li class="hint">Nobody has joined yet.</li>'}
+async function removePerson(id){const m=members.find(x=>x.id===id);if(!m||id===me())return;
+ rmBusy=true;renderOrgPeople();
+ const theirs=items.filter(i=>i.bring===id);let moved=0;
+ try{for(const i of theirs){await call('updateItem',{itemId:i.id,fields:{bring:''}});moved++}
+  await call('removeMember',{memberId:id});
+  toast(`Removed ${m.name||'them'}.`+(moved?` ${moved} item${moved>1?'s':''} went back to the common fund.`:''))}
+ catch(e){fail(e)}
+ rmBusy=false;rmAsk=null;await load()}
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-rm],[data-rmyes],[data-rmno]');if(!t||!owner||rmBusy)return;
+ if('rm' in t.dataset){rmAsk=t.dataset.rm;if(!$('p-people').hidden){setTab('bill');$('owner').scrollIntoView({block:'start'})}renderOrgPeople();
+  const y=document.querySelector(`[data-rmyes="${CSS.escape(rmAsk)}"]`);if(y)y.focus()}
+ else if('rmno' in t.dataset){const id=rmAsk;rmAsk=null;renderOrgPeople();const b=document.querySelector(`#orgPeople [data-rm="${CSS.escape(id)}"]`);if(b)b.focus()}
+ else removePerson(t.dataset.rmyes)});
 function openMe(){$('meView').hidden=true;$('meForm').hidden=false;$('meMsg').textContent='';
  const mm=members.find(x=>x.id===me());$('mn').value=mm?mm.name:'';$('mEm').value=myEmail||'';$('mn').focus()}
 function closeMe(){$('meForm').hidden=true;$('meView').hidden=false;$('meMsg').textContent=''}
