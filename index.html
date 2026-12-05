@@ -165,6 +165,20 @@ td input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--p
 .owner{margin-top:24px;border-color:color-mix(in srgb,var(--fire) 45%,var(--line))}
 .owner .end{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
 
+/* people */
+.mev{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.mev .mei{flex:1}
+.mev h2{margin:0}
+.mev .hint{margin:2px 0 0}
+.mecard form h2{margin-bottom:14px}
+.av{width:40px;height:40px;border-radius:50%;display:inline-grid;place-items:center;font:700 16px Archivo,Inter,sans-serif;color:#fff;flex:none;background:var(--c,#2a5139)}
+.av.big{width:52px;height:52px;font-size:21px}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.person{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:var(--shadow)}
+.person.you{border-color:var(--pine2);box-shadow:0 0 0 1px var(--pine2) inset,var(--shadow)}
+.person b{display:block;overflow-wrap:anywhere}
+.person .meta{line-height:1.45}
+
 .note{padding:18px;border-radius:12px;background:var(--card);border:1px dashed var(--line);color:var(--mute);text-align:center}
 
 /* footer */
@@ -194,7 +208,8 @@ td input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--p
  ul.items li{grid-template-columns:44px minmax(0,1fr)}ul.items .acts{grid-column:2;padding-bottom:4px}
  .tiles{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.tile{padding:4px 10px 10px}.tile .nm{font-size:15px}
  .tile .acts{flex-wrap:wrap}.tile .acts .mybuy{width:100%;justify-content:center;margin:0;padding:0 6px}.tile .meta{font-size:12px}
- .tabs button{font-size:14px;padding:0 6px;gap:6px}
+ .tabs{gap:2px;padding:4px}.tabs button{font-size:13.5px;padding:0 4px;gap:4px}.tabs .badge{font-size:11px;padding:0 6px;min-width:20px}
+ .people{grid-template-columns:minmax(0,1fr)}.mev button{width:100%}
  .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack tr:first-child{border-top:0}.stack td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:calc(8em + 14px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:500}.stack td:empty{display:none}
  .foot form{margin-left:0}
 }
@@ -228,14 +243,15 @@ td input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--p
 <div><label for="jn">Your name</label><input id="jn" name="name" autocomplete="name" required></div>
 <div><label for="je">Email</label><input id="je" name="email" type="email" autocomplete="email" required></div>
 </div>
-<div class="row"><button class="go" type="submit" id="jgo">Join the list</button><button type="button" id="jcx" hidden>Cancel</button><span class="hint" id="jerr" style="margin:0"></span></div>
+<div class="row"><button class="go" type="submit" id="jgo">Join the list</button><span class="hint" id="jerr" style="margin:0"></span></div>
 </form>
 
 <div id="app" hidden>
 <nav class="tabs lift" role="tablist" aria-label="Sections">
 <button type="button" role="tab" id="tab-add" aria-controls="p-add" data-t="add">Add items</button>
 <button type="button" role="tab" id="tab-lists" aria-controls="p-lists" data-t="lists">Lists <span class="badge" id="nItems">0</span></button>
-<button type="button" role="tab" id="tab-bill" aria-controls="p-bill" data-t="bill">Bill &amp; people</button>
+<button type="button" role="tab" id="tab-people" aria-controls="p-people" data-t="people">People <span class="badge" id="nPeople">0</span></button>
+<button type="button" role="tab" id="tab-bill" aria-controls="p-bill" data-t="bill">Bill</button>
 </nav>
 
 <!-- Tab 1: add -->
@@ -278,14 +294,32 @@ td input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--p
 <div id="list"></div>
 </section>
 
-<!-- Tab 3: bill -->
+<!-- Tab 3: people -->
+<section class="panel" id="p-people" role="tabpanel" aria-labelledby="tab-people" hidden>
+<section class="card mecard">
+<div class="mev" id="meView"><span class="av big" id="meAv" aria-hidden="true"></span><div class="mei"><h2 id="meH"></h2><p class="hint" id="meE"></p></div><button type="button" id="meEdit">Edit my details</button></div>
+<form id="meForm" hidden autocomplete="off" novalidate>
+<h2>Edit my details</h2>
+<div class="g2">
+<div><label for="mn">Your name</label><input id="mn" maxlength="60"></div>
+<div><label for="mEm">Email</label><input id="mEm" type="email" maxlength="120"></div>
+</div>
+<div class="row"><button class="go" type="submit" id="meSave">Save</button><button type="button" id="meCancel">Cancel</button><span class="hint" id="meMsg" role="status" style="margin:0"></span></div>
+<p class="hint">Only the organiser can see email addresses. Your share email goes to this address.</p>
+</form>
+</section>
+<h2 class="sec">Who's joined <span class="tag" id="pplCount"></span></h2>
+<div class="people" id="people"></div>
+</section>
+
+<!-- Tab 4: bill -->
 <section class="panel" id="p-bill" role="tabpanel" aria-labelledby="tab-bill" hidden>
 <div class="bill" aria-live="polite">
 <div class="stat"><small>Common fund total</small><b id="tTotal">$0.00</b><span id="tPriced"></span></div>
 <div class="stat"><small>People in</small><b id="tPeople">0</b><span id="tAvg"></span></div>
 <div class="stat me"><small>Your share</small><b id="tMine">$0.00</b><span id="tMineSub"></span></div>
 </div>
-<h2 class="sec">Who's in</h2>
+<h2 class="sec">Who owes what</h2>
 <table class="stack" id="ppl"><thead><tr><th>Name</th><th id="emailTh" hidden>Email</th><th>Buying themselves</th><th class="n">Owes the fund</th><th>Paid</th></tr></thead><tbody></tbody></table>
 <p class="hint">Every item goes in the <b>common fund</b> unless someone ticks "I'm buying it". The organiser buys everything in the fund and its total splits evenly between everyone. Items you buy yourself are on you and aren't split.</p>
 

@@ -39,7 +39,7 @@ const me=()=>auth.id||'';
 let ui={list:'all',layout:'list',filter:'all'};
 try{Object.assign(ui,JSON.parse(localStorage.getItem('campListUI')||'{}'))}catch{}
 const saveUI=()=>{try{localStorage.setItem('campListUI',JSON.stringify(ui))}catch{}};
-const TABS=['add','lists','bill'];
+const TABS=['add','lists','people','bill'];
 let tab=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'add';
 
 /* ---------- backend ---------- */
@@ -57,7 +57,7 @@ async function load(){
  try{const s=await call('state');
   items=s.items||[];members=(s.members||[]).sort((a,b)=>a.joined-b.joined);payTo=s.payTo||'';emails=s.emails||{};myEmail=s.myEmail||'';
   if(adminKey&&!s.admin){adminKey='';save()}owner=!!s.admin;
-  if(auth.id&&!s.signedIn){auth={};save()}
+  if(auth.id&&!s.signedIn){auth={};save();if(loaded){showJoin();toast(ERR.not_signed_in);return}}
   if(!payDirty&&document.activeElement!==$('payTo'))$('payTo').value=payTo;
   if(!loaded){loaded=true;auth.id?showApp():showJoin(false)}else render()}
  catch(e){if(!loaded){$('loading').querySelector('h2').textContent=e.code==='not_set_up'?'Almost ready':'Can\'t reach the list';
@@ -85,7 +85,7 @@ function shares(){const res={};members.forEach(m=>res[m.id]={food:0,alc:0,cig:0,
 /* ---------- tabs ---------- */
 function setTab(t,focus){tab=t;
  TABS.forEach(k=>{const b=$('tab-'+k),on=k===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;$('p-'+k).hidden=!on});
- try{history.replaceState(null,'',t==='add'?location.pathname+location.search:'#'+t)}catch{}
+ try{history.replaceState(null,'','#'+t)}catch{}
  if(focus)$('tab-'+t).focus()}
 document.querySelectorAll('[role=tab]').forEach(b=>{
  b.addEventListener('click',()=>{setTab(b.dataset.t);if($('app').getBoundingClientRect().top<0)$('app').scrollIntoView({block:'start'})});
@@ -129,11 +129,44 @@ function renderRecent(){const r=items.map((i,n)=>[i,n]).sort((a,b)=>(b[0].create
  $('recent').innerHTML=r.length?r.map(i=>`<li><i class="dot" style="background:${CMAP[catOf(i)].c}"></i><span class="nm">${esc(i.name)}</span>${i.qty&&i.qty!=='1'?`<span class="qty">× ${esc(i.qty)}</span>`:''}<span class="who">${i.by?esc(nameOf(i.by)):''}</span></li>`).join('')
   :'<li class="hint">Nothing yet. Your items will show up here.</li>'}
 
+/* ---------- people ---------- */
+const AVC=['#2a5139','#b5476b','#8a5a3b','#c4520a','#3d6b8a','#6b4f9a','#4f7d3a','#9a6b1f'];
+const avColor=id=>{let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))>>>0;return AVC[h%AVC.length]};
+const initial=n=>(String(n||'?').trim()[0]||'?').toUpperCase();
+const fmtDate=t=>t?new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+function renderPeople(){
+ const mm=members.find(x=>x.id===me());
+ $('meH').textContent=mm?mm.name:'You';$('meE').textContent=myEmail||'';
+ $('meAv').textContent=initial(mm&&mm.name);$('meAv').style.setProperty('--c',avColor(me()));
+ $('nPeople').textContent=members.length;
+ $('pplCount').textContent=members.length?`(${members.length})`:'';
+ $('people').innerHTML=members.length?members.map(m=>{const added=items.filter(i=>i.by===m.id).length;const buying=items.filter(i=>i.bring===m.id).length;const you=m.id===me();
+  return `<div class="person${you?' you':''}"><span class="av" style="--c:${avColor(m.id)}" aria-hidden="true">${esc(initial(m.name))}</span><div>
+  <b>${esc(m.name||'Someone')}${you?' <span class="tag">(you)</span>':''}</b>
+  <div class="meta">${m.joined?'Joined '+esc(fmtDate(m.joined))+'<br>':''}Added ${added} item${added!==1?'s':''}${buying?` · buying ${buying} themselves`:''}${owner&&emails[m.id]?'<br>'+esc(emails[m.id]):''}</div></div></div>`}).join('')
+  :'<div class="note">Nobody has joined yet.</div>'}
+function openMe(){$('meView').hidden=true;$('meForm').hidden=false;$('meMsg').textContent='';
+ const mm=members.find(x=>x.id===me());$('mn').value=mm?mm.name:'';$('mEm').value=myEmail||'';$('mn').focus()}
+function closeMe(){$('meForm').hidden=true;$('meView').hidden=false;$('meMsg').textContent=''}
+$('meEdit').addEventListener('click',openMe);
+$('meCancel').addEventListener('click',()=>{closeMe();$('meEdit').focus()});
+$('meForm').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('meCancel').click()}});
+$('meForm').addEventListener('submit',async ev=>{ev.preventDefault();
+ const name=$('mn').value.trim().slice(0,60),email=$('mEm').value.trim().slice(0,120);
+ if(!name){$('meMsg').textContent='Enter your name.';$('mn').focus();return}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$('meMsg').textContent='Enter a valid email.';$('mEm').focus();return}
+ $('meMsg').textContent='Saving…';$('meSave').disabled=true;
+ try{await call('updateMe',{name,email});
+  const mm=members.find(x=>x.id===me());if(mm)mm.name=name;myEmail=email.toLowerCase();
+  closeMe();render();toast('Your details are saved.');$('meEdit').focus();load()}
+ catch(e){if(e.code==='not_signed_in'){fail(e)}else $('meMsg').textContent=ERR[e.code]||'Couldn\'t save. Check your connection and try again.'}
+ finally{$('meSave').disabled=false}});
+
 /* ---------- render ---------- */
 function render(){
  const sh=shares();const fundN=items.filter(isFund).length;
  $('nItems').textContent=items.length;const mm=members.find(x=>x.id===me());$('meName').textContent=mm?mm.name:'';
- renderPicker();renderList();renderRecent();
+ renderPicker();renderList();renderRecent();renderPeople();
  $('tTotal').textContent=money(sh.total);
  $('tPriced').textContent=items.length?`${fundN} item${fundN!==1?'s':''} in the fund`+(sh.unpriced?` · ${sh.unpriced} need${sh.unpriced>1?'':'s'} a price`:'')+(sh.own?` · ${sh.own} bought separately`:''):'Nothing on the list yet';
  $('tPeople').textContent=members.length;$('tAvg').textContent=members.length?'Fund splits evenly between everyone':'';
@@ -174,19 +207,16 @@ function tile(i){const p=parts(i);const c=CMAP[catOf(i)];
 function toast(msg,undoable){$('tmsg').textContent=msg;$('undo').hidden=!undoable;$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),6000)}
 
 /* ---------- join / sign out ---------- */
-function showJoin(edit){$('loading').hidden=true;$('join').hidden=false;$('app').hidden=true;$('jtitle').textContent=edit?'Edit my details':'Join the trip';$('jgo').textContent=edit?'Save':'Join the list';$('jcx').hidden=!edit;
- const m=members.find(x=>x.id===me());if(edit&&m){$('jn').value=m.name||'';$('je').value=myEmail}if(edit)$('join').scrollIntoView({behavior:'smooth',block:'center'});$('jn').focus()}
+function showJoin(){$('loading').hidden=true;$('join').hidden=false;$('app').hidden=true;$('jerr').textContent='';$('jgo').disabled=false;closeMe();$('jn').focus()}
 function showApp(){$('loading').hidden=true;$('join').hidden=true;$('app').hidden=false;render()}
-$('jcx').addEventListener('click',showApp);$('editMe').addEventListener('click',()=>showJoin(true));
+$('editMe').addEventListener('click',()=>{setTab('people');$('app').scrollIntoView({block:'start'});openMe()});
 $('join').addEventListener('submit',async ev=>{ev.preventDefault();const name=$('jn').value.trim().slice(0,60),email=$('je').value.trim().slice(0,120);
  if(!name||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$('jerr').textContent='Enter your name and a valid email.';return}
- $('jerr').textContent='Saving…';$('jgo').disabled=true;const editing=!!auth.id&&!$('jcx').hidden;
- try{if(editing){await call('updateMe',{name,email});toast('Saved.')}
-  else{const r=await call('join',{name,email});auth={id:r.id,token:r.token};save();toast(`Welcome, ${name}!`)}
-  $('jerr').textContent='';await load();showApp()}
- catch(e){$('jerr').textContent=ERR[e.code]||(e.code==='not_set_up'?'The list isn\'t connected yet.':'Couldn\'t save. Try again.')}
- $('jgo').disabled=false});
-$('signOut').addEventListener('click',()=>{auth={};adminKey='';owner=false;save();$('jn').value='';$('je').value='';showJoin(false)});
+ $('jerr').textContent='Joining…';$('jgo').disabled=true;
+ try{const r=await call('join',{name,email});auth={id:r.id,token:r.token};save();$('jerr').textContent='';await load();showApp();toast(`Welcome, ${name}!`)}
+ catch(e){$('jerr').textContent=ERR[e.code]||(e.code==='not_set_up'?'The list isn\'t connected yet.':'Couldn\'t join. Check your connection and try again.')}
+ finally{$('jgo').disabled=false}});
+$('signOut').addEventListener('click',()=>{auth={};adminKey='';owner=false;myEmail='';save();$('jn').value='';$('je').value='';showJoin()});
 
 /* ---------- items ---------- */
 $('f').addEventListener('submit',async ev=>{ev.preventDefault();
