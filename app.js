@@ -32,8 +32,15 @@ let auth={},adminKey='';
 try{const s=JSON.parse(localStorage.getItem('campList')||'{}');auth=s.auth||{};adminKey=s.key||''}catch{}
 const save=()=>{try{localStorage.setItem('campList',JSON.stringify({auth,key:adminKey}))}catch{}};
 
-let items=[],members=[],emails={},myEmail='',payTo='',payDirty=false,owner=false,view='all',editId=null,lastDel=null,loaded=false,busy=0,sent={};
+let items=[],members=[],emails={},myEmail='',payTo='',payDirty=false,owner=false,editId=null,lastDel=null,loaded=false,busy=0,sent={};
 const me=()=>auth.id||'';
+
+/* ---------- view prefs (this browser only) ---------- */
+let ui={list:'all',layout:'list',filter:'all'};
+try{Object.assign(ui,JSON.parse(localStorage.getItem('campListUI')||'{}'))}catch{}
+const saveUI=()=>{try{localStorage.setItem('campListUI',JSON.stringify(ui))}catch{}};
+const TABS=['add','lists','bill'];
+let tab=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'add';
 
 /* ---------- backend ---------- */
 const ERR={not_signed_in:'Please sign in again with your name and email.',name_and_email_required:'Enter your name and a valid email.',email_taken:'Someone else already joined with that email.',
@@ -75,9 +82,58 @@ function shares(){const res={};members.forEach(m=>res[m.id]={food:0,alc:0,cig:0,
  const n=members.length||1;members.forEach(m=>{for(const c in byCat)res[m.id][c]=byCat[c]/n;res[m.id].total=total/n});
  return {total,unpriced,own,res}}
 
+/* ---------- tabs ---------- */
+function setTab(t,focus){tab=t;
+ TABS.forEach(k=>{const b=$('tab-'+k),on=k===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;$('p-'+k).hidden=!on});
+ try{history.replaceState(null,'',t==='add'?location.pathname+location.search:'#'+t)}catch{}
+ if(focus)$('tab-'+t).focus()}
+document.querySelectorAll('[role=tab]').forEach(b=>{
+ b.addEventListener('click',()=>{setTab(b.dataset.t);if($('app').getBoundingClientRect().top<0)$('app').scrollIntoView({block:'start'})});
+ b.addEventListener('keydown',e=>{const i=TABS.indexOf(tab);let n=null;
+  if(e.key==='ArrowRight')n=(i+1)%TABS.length;if(e.key==='ArrowLeft')n=(i+TABS.length-1)%TABS.length;if(e.key==='Home')n=0;if(e.key==='End')n=TABS.length-1;
+  if(n!==null){e.preventDefault();setTab(TABS[n],true)}})});
+$('toLists').addEventListener('click',()=>setTab('lists',true));
+setTab(tab);
+
+/* ---------- lists ---------- */
+const LISTS=[{k:'all',n:'Everything',c:'#2a5139',f:()=>true},
+ ...CATS.map(c=>({k:c.k,n:c.n,c:c.c,f:i=>catOf(i)===c.k,cat:true})),
+ {k:'fund',n:'Common fund',c:'#5f8f6f',f:i=>isFund(i)},
+ {k:'mine',n:'Yours to buy',c:'#ff7a1a',f:i=>!!i.bring&&i.bring===me()}];
+const LMAP=Object.fromEntries(LISTS.map(l=>[l.k,l]));
+const curList=()=>LMAP[ui.list]||LISTS[0];
+const lineCost=i=>typeof i.price==='number'&&isFinite(i.price)?i.price*num(i.qty):0;
+const ICON={edit:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></svg>',
+ del:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9"/></svg>'};
+
+function renderPicker(){
+ $('picker').innerHTML=LISTS.map(l=>{const all=items.filter(l.f);const g=all.filter(i=>i.got).length;const cost=all.reduce((a,i)=>a+lineCost(i),0);
+  return `<button type="button" class="pick" data-list="${l.k}" aria-pressed="${l.k===curList().k}"><span class="pn"><i class="dot" style="background:${l.c}"></i>${esc(l.n)}</span>
+  <span class="ps">${all.length} item${all.length!==1?'s':''}${cost?' · '+money(cost):''}${all.length?' · '+g+' bought':''}</span><span class="meter"><i style="width:${all.length?Math.round(g/all.length*100):0}%"></i></span></button>`}).join('')}
+
+function renderList(){
+ const L=curList();const all=items.filter(L.f);const shown=ui.filter==='need'?all.filter(i=>!i.got):all;const got=all.filter(i=>i.got).length;
+ $('lTitle').textContent=L.n;
+ $('sum').textContent=all.length?`${all.length} item${all.length>1?'s':''} · ${got} bought`:'';
+ document.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===ui.filter));
+ document.querySelectorAll('[data-l]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===ui.layout));
+ if(!items.length){$('list').innerHTML='<div class="note">The list is empty. Add the first thing your group needs on the <b>Add items</b> tab.</div>';return}
+ if(!all.length){$('list').innerHTML=`<div class="note">${L.k==='mine'?'You haven\'t picked anything to buy yourself. Tick "I\'m buying it" on an item to move it here.':'Nothing in this list yet.'}</div>`;return}
+ if(!shown.length){$('list').innerHTML='<div class="note">Everything in this list is bought. Nice.</div>';return}
+ const draw=rs=>ui.layout==='grid'?`<div class="tiles">${rs.map(tile).join('')}</div>`:`<ul class="items">${rs.map(row).join('')}</ul>`;
+ if(L.cat){$('list').innerHTML=draw(shown);return}
+ $('list').innerHTML=CATS.map(c=>{const rs=shown.filter(i=>catOf(i)===c.k);if(!rs.length)return '';const cost=rs.reduce((a,i)=>a+lineCost(i),0);
+  return `<section class="grp"><h3><i class="dot" style="background:${c.c}"></i>${esc(c.n)}<small>${rs.length} item${rs.length>1?'s':''}${cost?' · '+money(cost):''}</small></h3>${draw(rs)}</section>`}).join('')}
+
+function renderRecent(){const r=items.map((i,n)=>[i,n]).sort((a,b)=>(b[0].created||0)-(a[0].created||0)||b[1]-a[1]).slice(0,5).map(x=>x[0]);
+ $('recent').innerHTML=r.length?r.map(i=>`<li><i class="dot" style="background:${CMAP[catOf(i)].c}"></i><span class="nm">${esc(i.name)}</span>${i.qty&&i.qty!=='1'?`<span class="qty">× ${esc(i.qty)}</span>`:''}<span class="who">${i.by?esc(nameOf(i.by)):''}</span></li>`).join('')
+  :'<li class="hint">Nothing yet. Your items will show up here.</li>'}
+
 /* ---------- render ---------- */
 function render(){
  const sh=shares();const fundN=items.filter(isFund).length;
+ $('nItems').textContent=items.length;const mm=members.find(x=>x.id===me());$('meName').textContent=mm?mm.name:'';
+ renderPicker();renderList();renderRecent();
  $('tTotal').textContent=money(sh.total);
  $('tPriced').textContent=items.length?`${fundN} item${fundN!==1?'s':''} in the fund`+(sh.unpriced?` · ${sh.unpriced} need${sh.unpriced>1?'':'s'} a price`:'')+(sh.own?` · ${sh.own} bought separately`:''):'Nothing on the list yet';
  $('tPeople').textContent=members.length;$('tAvg').textContent=members.length?'Fund splits evenly between everyone':'';
@@ -85,37 +141,40 @@ function render(){
  const myOwn=items.filter(i=>i.bring&&i.bring===me()).length;$('tMineSub').textContent=myOwn?`Plus ${myOwn} item${myOwn>1?'s':''} you're buying yourself`:'Your part of the common fund';
  $('owner').hidden=!owner;$('emailTh').hidden=!owner;$('orgBtn').hidden=owner;if(owner)$('orgBox').hidden=true;
  $('ppl').querySelector('tbody').innerHTML=members.length?members.map(m=>{const s=sh.res[m.id];const own=items.filter(i=>i.bring===m.id).map(i=>i.name);
-  return `<tr data-m="${esc(m.id)}"><td><strong>${esc(m.name||'Someone')}</strong>${m.id===me()?' <span class="tag">(you)</span>':''}</td>${owner?`<td>${esc(emails[m.id]||'—')}</td>`:''}
-  <td>${own.length?esc(own.join(', ')):'—'}</td>
-  <td class="n">${money(s.total)}</td><td>${owner?`<input type="checkbox" data-p ${m.paid?'checked':''} aria-label="${esc(m.name)} has paid">`:(m.paid?'Paid':'Not yet')}${sent[m.id]==='sent'||m.emailed?' <span class="tag">emailed</span>':''}</td></tr>`}).join(''):'<tr><td colspan="5">Nobody has joined yet.</td></tr>';
- const got=items.filter(i=>i.got).length;
- $('sum').textContent=items.length?`${items.length} item${items.length>1?'s':''} · ${got} bought`:'No items yet';
- if(!items.length){$('list').innerHTML='<div class="note">The list is empty. Add the first thing your group needs: hot dogs, ice, a case of something cold.</div>';return}
- const shown=view==='need'?items.filter(i=>!i.got):items;
- $('list').innerHTML=CATS.map(c=>{const all=items.filter(i=>catOf(i)===c.k);const rows=shown.filter(i=>catOf(i)===c.k);if(!rows.length)return '';
-  const g=all.filter(i=>i.got).length;const cost=all.reduce((a,i)=>a+(isFund(i)&&typeof i.price==='number'?i.price*num(i.qty):0),0);
-  return `<section class="cat"><h3><span class="dot" style="background:${c.c}"></span>${esc(c.n)}<small>${money(cost)} in fund · ${g} of ${all.length} bought</small></h3>
-  <div class="meter"><i style="width:${all.length?Math.round(g/all.length*100):0}%"></i></div><ul>${rows.map(row).join('')}</ul></section>`}).join('')||'<div class="note">Everything on the list is bought. Nice.</div>'}
+  return `<tr data-m="${esc(m.id)}"><td data-l="Name"><strong>${esc(m.name||'Someone')}</strong>${m.id===me()?' <span class="tag">(you)</span>':''}</td>${owner?`<td data-l="Email">${esc(emails[m.id]||'—')}</td>`:''}
+  <td data-l="Buying">${own.length?esc(own.join(', ')):'—'}</td>
+  <td class="n" data-l="Owes the fund">${money(s.total)}</td><td data-l="Paid">${owner?`<input type="checkbox" data-p ${m.paid?'checked':''} aria-label="${esc(m.name)} has paid">`:(m.paid?'Paid':'Not yet')}${sent[m.id]==='sent'||m.emailed?' <span class="tag">emailed</span>':''}</td></tr>`}).join(''):'<tr><td colspan="5">Nobody has joined yet.</td></tr>'}
 
-function row(i){
+function parts(i){
  const link=/^https?:\/\//i.test(i.url||'');
  const nm=link?`<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${esc(i.name)}</a>`:esc(i.name);
  const n=num(i.qty);const priced=typeof i.price==='number'&&isFinite(i.price);
- const cost=priced?`<span class="cost">${money(i.price)}${n!==1?' each · '+money(i.price*n):''}</span>${i.store==='estimate'?' <span class="est">estimate</span>':i.store?' at '+esc(i.store):''}`:'no price yet';
- const meta=[cost,link?esc(domain(i.url)):`<a class="find" href="${esc(hebUrl(i.name))}" target="_blank" rel="noopener noreferrer">Find on H-E-B</a>`,
-  i.by?`added by ${esc(nameOf(i.by))}`:''].filter(Boolean).join(' · ');
+ const cost=priced?`<span class="cost">${money(i.price*n)}</span>${n!==1?` (${money(i.price)} each)`:''}${i.store==='estimate'?' <span class="est">estimate</span>':i.store?' at '+esc(i.store):''}`:'No price yet';
+ const where=link?esc(domain(i.url)):`<a class="find" href="${esc(hebUrl(i.name))}" target="_blank" rel="noopener noreferrer">Find on H-E-B</a>`;
  const other=i.bring&&i.bring!==me();
  const who=i.bring?`<span class="chip own">${i.bring===me()?'You\'re':esc(nameOf(i.bring))+' is'} buying it</span>`:'<span class="chip fund">Common fund</span>';
- return `<li class="${i.got?'done':''}" data-id="${esc(i.id)}"><label class="ck" title="Bought"><input type="checkbox" data-a="got" ${i.got?'checked':''} aria-label="Mark ${esc(i.name)} as bought"></label>
- <div><span class="nm">${nm}</span>${i.qty?`<span class="qty">× ${esc(i.qty)}</span>`:''} ${who}<div class="meta">${meta}</div></div>
- <div class="acts"><label class="mybuy"><input type="checkbox" data-a="bring" ${i.bring===me()?'checked':''} ${other&&!owner?'disabled':''}> ${other?'Move to fund':'I\'m buying it'}</label>
- <select data-a="cat" aria-label="Category">${CATS.map(c=>`<option value="${c.k}" ${c.k===catOf(i)?'selected':''}>${esc(c.n)}</option>`).join('')}</select>
- <button type="button" data-a="edit">Edit</button><button type="button" data-a="del" aria-label="Delete ${esc(i.name)}">Delete</button></div></li>`}
+ const qty=i.qty?`<span class="qty">× ${esc(i.qty)}</span>`:'';
+ const ck=`<label class="ck" title="Bought"><input type="checkbox" data-a="got" ${i.got?'checked':''} aria-label="Mark ${esc(i.name)} as bought"></label>`;
+ const acts=`<label class="mybuy"><input type="checkbox" data-a="bring" ${i.bring===me()?'checked':''} ${other&&!owner?'disabled':''}> ${other?'Move to fund':'I\'m buying it'}</label>
+ <button type="button" class="ib" data-a="edit" aria-label="Edit ${esc(i.name)}" title="Edit">${ICON.edit}</button><button type="button" class="ib del" data-a="del" aria-label="Delete ${esc(i.name)}" title="Delete">${ICON.del}</button>`;
+ return {nm,cost,where,who,qty,ck,acts,by:i.by?'added by '+esc(nameOf(i.by)):''}}
+
+function row(i){const p=parts(i);
+ return `<li class="${i.got?'done':''}" data-id="${esc(i.id)}">${p.ck}
+ <div><div class="line1"><span class="nm">${p.nm}</span>${p.qty}${p.who}</div><div class="meta line2">${[p.cost,p.where,p.by].filter(Boolean).join(' · ')}</div></div>
+ <div class="acts">${p.acts}</div></li>`}
+
+function tile(i){const p=parts(i);const c=CMAP[catOf(i)];
+ return `<article class="tile ${i.got?'done':''}" data-id="${esc(i.id)}" style="--c:${c.c}">
+ <div class="tt">${p.ck}<span class="catl">${esc(c.n)}</span></div>
+ <div class="nm">${p.nm}</div><div class="tq">${p.qty}${p.who}</div>
+ <div class="meta">${p.cost}<br>${p.where}${p.by?'<br>'+p.by:''}</div>
+ <div class="acts">${p.acts}</div></article>`}
 
 function toast(msg,undoable){$('tmsg').textContent=msg;$('undo').hidden=!undoable;$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),6000)}
 
 /* ---------- join / sign out ---------- */
-function showJoin(edit){$('loading').hidden=true;$('join').hidden=false;$('app').hidden=!edit;$('jtitle').textContent=edit?'Edit my details':'Join the trip';$('jgo').textContent=edit?'Save':'Join the list';$('jcx').hidden=!edit;
+function showJoin(edit){$('loading').hidden=true;$('join').hidden=false;$('app').hidden=true;$('jtitle').textContent=edit?'Edit my details':'Join the trip';$('jgo').textContent=edit?'Save':'Join the list';$('jcx').hidden=!edit;
  const m=members.find(x=>x.id===me());if(edit&&m){$('jn').value=m.name||'';$('je').value=myEmail}if(edit)$('join').scrollIntoView({behavior:'smooth',block:'center'});$('jn').focus()}
 function showApp(){$('loading').hidden=true;$('join').hidden=true;$('app').hidden=false;render()}
 $('jcx').addEventListener('click',showApp);$('editMe').addEventListener('click',()=>showJoin(true));
@@ -137,22 +196,23 @@ $('f').addEventListener('submit',async ev=>{ev.preventDefault();
  $('sv').disabled=true;$('sv').textContent='Saving…';
  if(editId){const old=items.find(i=>i.id===editId)||{};const store=price===null?'':(old.price===price?old.store||'':(url?domain(url):''));
   const bring=mineChk?(old.bring||me()):'';const fields={name,qty,url,cat,price,store};if(bring!==(old.bring||''))fields.bring=bring&&old.bring&&old.bring!==me()?old.bring:bring;
-  await act('updateItem',{itemId:editId,fields},'Saved.')}
+  await act('updateItem',{itemId:editId,fields},'Saved.');resetForm();$('sv').disabled=false;setTab('lists',true);return}
  else await act('addItem',{item:{name,qty,url,cat,price,store:price===null?'':(url?domain(url):''),mine:mineChk}},mineChk?'Added. You\'re buying it yourself.':`Added to the common fund (${CMAP[cat].n}).`);
  $('sv').disabled=false;resetForm();$('nm').focus()});
 function resetForm(){editId=null;$('f').reset();$('qt').value='1';$('nm').placeholder='e.g. Hot dog buns';$('ftitle').textContent='Add an item';$('sv').textContent='Add to list';$('cx').hidden=true;upGuess()}
-$('cx').addEventListener('click',resetForm);
+$('cx').addEventListener('click',()=>{resetForm();setTab('lists',true)});
 $('list').addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]');if(!b||b.tagName==='SELECT')return;
- const id=b.closest('li').dataset.id;const it=items.find(i=>i.id===id);if(!it)return;const a=b.dataset.a;
+ const id=b.closest('[data-id]').dataset.id;const it=items.find(i=>i.id===id);if(!it)return;const a=b.dataset.a;
  if(a==='got'){it.got=b.checked;render();await act('updateItem',{itemId:id,fields:{got:b.checked}})}
  if(a==='bring'){const v=it.bring?'':me();it.bring=v;render();await act('updateItem',{itemId:id,fields:{bring:v}},v?`You're buying “${it.name}” yourself. It's out of the common fund.`:`“${it.name}” is back in the common fund.`)}
  if(a==='edit'){editId=id;$('nm').value=it.name;$('qt').value=it.qty||'';$('pr').value=typeof it.price==='number'?it.price.toFixed(2):'';$('ur').value=it.url||'';$('ct').value=catOf(it);$('mine').checked=!!it.bring;
-  $('ftitle').textContent='Edit item';$('sv').textContent='Save changes';$('cx').hidden=false;upGuess();$('f').scrollIntoView({behavior:'smooth',block:'center'});$('nm').focus()}
+  $('ftitle').textContent='Edit item';$('sv').textContent='Save changes';$('cx').hidden=false;upGuess();setTab('add');$('app').scrollIntoView({block:'start'});$('nm').focus()}
  if(a==='del'){items=items.filter(i=>i.id!==id);render();const r=await act('deleteItem',{itemId:id});if(r&&r.item){lastDel=r.item;toast(`Deleted “${it.name}”.`,true)}}});
-$('list').addEventListener('change',async ev=>{const s=ev.target;if(s.dataset.a!=='cat')return;const id=s.closest('li').dataset.id;const it=items.find(i=>i.id===id);if(it){it.cat=s.value;render()}await act('updateItem',{itemId:id,fields:{cat:s.value}})});
 $('undo').addEventListener('click',async()=>{if(!lastDel)return;const d=lastDel;lastDel=null;$('toast').classList.remove('on');await act('restoreItem',{item:d},'Restored.')});
-document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.v;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()}));
-$('cp').addEventListener('click',async()=>{const txt=CATS.map(c=>{const r=items.filter(i=>catOf(i)===c.k&&!i.got);if(!r.length)return '';
+$('picker').addEventListener('click',ev=>{const b=ev.target.closest('[data-list]');if(!b)return;ui.list=b.dataset.list;saveUI();renderPicker();renderList()});
+document.querySelectorAll('[data-f]').forEach(b=>b.addEventListener('click',()=>{ui.filter=b.dataset.f;saveUI();renderList()}));
+document.querySelectorAll('[data-l]').forEach(b=>b.addEventListener('click',()=>{ui.layout=b.dataset.l;saveUI();renderList()}));
+$('cp').addEventListener('click',async()=>{const L=curList();const txt=CATS.map(c=>{const r=items.filter(i=>L.f(i)&&catOf(i)===c.k&&!i.got);if(!r.length)return '';
   return c.n.toUpperCase()+'\n'+r.map(i=>`- ${i.name}${i.qty&&i.qty!=='1'?' x'+i.qty:''}${typeof i.price==='number'?' ('+money(i.price*num(i.qty))+')':''}${i.bring?' [buying: '+((members.find(m=>m.id===i.bring)||{}).name||'someone')+']':' [fund]'}${i.url?' '+i.url:''}`).join('\n')}).filter(Boolean).join('\n\n');
  try{await navigator.clipboard.writeText(txt||'Nothing left to buy!');toast('Shopping list copied (unbought items only).')}catch{toast('Your browser blocked copying.')}});
 
